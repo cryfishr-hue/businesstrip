@@ -807,6 +807,14 @@ function renderStamps(){
 }
 
 /* ===== 收集資料 ===== */
+function missingRequiredStamps(p){
+  const defs = STAMP_DEFS[p.type] || [];
+  const missing = defs.filter(def => !(p.stamps && p.stamps[def.key] && p.stamps[def.key].base64));
+  if(missing.length===0) return '';
+  if(missing.length===1) return '請上傳'+missing[0].label+'章';
+  return '請上傳'+missing.map(def=>def.label+'章').join('與');
+}
+
 function collect(){
   calcDays();
   const total = recalc();
@@ -891,6 +899,9 @@ async function submitForm(){
   if(!/^\d{8}$/.test(p.common.taxId)){ toast('統一編號須為8碼數字','err'); return; }
   if(!p.common.filler){ toast('請填寫出差人','err'); return; }
   if(p.rows.length===0){ toast('請至少新增一筆明細','err'); return; }
+  if(p.type==='domestic' && !p.common.visitTarget){ toast('請填寫拜訪對象','err'); return; }
+  const missingStamps = missingRequiredStamps(p);
+  if(missingStamps){ toast(missingStamps,'err'); return; }
   if(p.type==='intl'){
     const intlErr = intlSubmitError();
     if(intlErr){ toast(intlErr,'err'); return; }
@@ -992,7 +1003,7 @@ function doPrint(){
       '<div class="p-receipts">'+
       '<div class="rt">📎 出差單據黏貼處 (Receipts)</div>'+
       '<div class="rb">・請黏貼：車票票根、計程車收據、ETC通行費收據、停車費收據、住宿費收據/發票、其他憑證。</div>'+
-      '<div class="rb">・<b>一人公司請上傳公司大章印鑑</b>（無部門主管者，主管欄以公司大章代之）。</div>'+
+      '<div class="rb">・一人公司：部門主管欄請蓋公司章和負責人小章，出差人欄請蓋負責人章。</div>'+
       '<div class="rw">⚠ 注意：請勿黏貼其他進項發票，以免重複扣抵受國稅局處罰。</div>'+
       '<div class="rw">⚠ 膳什費已按日支標準認列，出差期間餐飲發票請勿打統編、勿黏貼再報帳，以免遭國稅局補稅處罰。</div>'+
       '</div>';
@@ -1067,7 +1078,7 @@ function doPrint(){
       '<div class="p-receipts">'+
       '<div class="rt">📎 出差單據黏貼處 (Receipts)</div>'+
       '<div class="rb">・請黏貼：機票／登機證、交通費收據、住宿費收據/發票、其他憑證（電話費、機場服務費等）。</div>'+
-      '<div class="rb">・<b>一人公司請上傳公司大章印鑑</b>（無部門主管者，主管欄以公司大章代之）。</div>'+
+      '<div class="rb">・一人公司：部門主管欄請蓋公司章和負責人小章，出差人欄請蓋負責人章。</div>'+
       '<div class="rw">⚠ 注意：請勿黏貼其他進項發票，以免重複扣抵受國稅局處罰。</div>'+
       '</div>';
   }
