@@ -1,0 +1,17 @@
+{
+  "name": "businesstrip-submit",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-24",
+  "workers_dev": true,
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "head_sampling_rate": 1 },
+    "traces": { "enabled": true, "head_sampling_rate": 0.01 }
+  },
+  "vars": {
+    "ALLOWED_ORIGINS": "https://businesstrip.vercel.app"
+  },
+  "secrets": {
+    "required": ["RAGIC_API_KEY"]
+  }
+}

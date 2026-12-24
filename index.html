@@ -365,8 +365,7 @@ table.p-detail tr.p-total td{font-weight:800;font-size:12px}
   <div class="card">
     <h2>印鑑／簽名上傳</h2>
     <p style="font-size:13px;color:var(--text-sub);margin-bottom:12px">
-      <!-- 放回「傳送給事務所」按鈕時，這句一起放回：上傳後不需列印紙本送件，事務所直接於系統查看。 -->
-      支援 JPG / PNG。
+      上傳後不需列印紙本送件，事務所直接於系統查看。支援 JPG / PNG。
     </p>
     <div class="stamp-grid" id="stampGrid"></div>
   </div>
@@ -375,8 +374,7 @@ table.p-detail tr.p-total td{font-weight:800;font-size:12px}
 <!-- 動作列 -->
 <div class="action-bar"><div class="inner">
   <button class="btn btn-print" onclick="doPrint()">列印自己留存</button>
-  <!-- 傳送給事務所：Ragic 串接完成後再放回 -->
-  <!-- <button class="btn btn-submit" id="btnSubmit" onclick="submitForm()">傳送給事務所</button> -->
+  <button class="btn btn-submit" id="btnSubmit" onclick="submitForm()">傳送給事務所</button>
 </div></div>
 
 <div id="toast"></div>
@@ -385,8 +383,8 @@ table.p-detail tr.p-total td{font-weight:800;font-size:12px}
 <div id="printArea"></div>
 
 <script>
-const GAS_URL = 'https://script.google.com/macros/s/AKfycbyP-6ppugUNjmF4vyvSrI2tE8CmlNT-0R6kw8OMVYi78GVmDqvoV59Wgd0w9hvbv07N/exec';
-// ↑ 之後切 Ragic（n8n webhook）只換這一行
+// Cloudflare Worker 接收網址。金鑰只放在 Worker Secret RAGIC_API_KEY。
+const SUBMIT_URL = 'https://businesstrip-submit.yongjenoffice.workers.dev/';
 
 /* 出差地點：20 選項（新竹、嘉義市縣合併） */
 const CITIES = ['台北','新北','桃園','台中','台南','高雄','基隆','新竹','苗栗','彰化',
@@ -779,15 +777,20 @@ async function submitForm(){
   if(!/^\d{8}$/.test(p.common.taxId)){ toast('統一編號須為8碼數字','err'); return; }
   if(!p.common.filler){ toast('請填寫出差人','err'); return; }
   if(p.rows.length===0){ toast('請至少新增一筆明細','err'); return; }
+  if(!SUBMIT_URL){ toast('送出通道尚未完成設定','err'); return; }
   const btn = document.getElementById('btnSubmit');
   btn.disabled = true; btn.textContent = '傳送中…';
   try{
-    await fetch(GAS_URL, {
+    const res = await fetch(SUBMIT_URL, {
       method:'POST',
-      mode:'no-cors', // GAS Web App 不回 CORS header，用 no-cors 送出
-      headers:{'Content-Type':'text/plain'},
+      headers:{'Content-Type':'application/json'},
       body: JSON.stringify(p)
     });
+    const data = await res.json().catch(()=>({}));
+    if(!res.ok || !data.ok){
+      toast('送出失敗：'+(data.error || res.status),'err');
+      return;
+    }
     toast('已傳送給事務所，感謝您！','ok');
   }catch(err){
     toast('送出失敗：'+err,'err');
