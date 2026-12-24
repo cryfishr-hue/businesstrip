@@ -74,6 +74,10 @@ header.site .year{
 @media(max-width:560px){.grid{grid-template-columns:1fr}}
 
 label.f{display:block;font-size:13px;color:var(--text-sub);margin-bottom:4px;font-weight:500}
+.req{color:var(--danger);font-weight:700;margin-left:2px}
+.req-hint{margin-top:4px;font-size:12.5px;color:var(--danger);font-weight:600}
+.stamp-notes{margin:0 0 12px;font-size:13px;line-height:1.7;color:var(--text)}
+.stamp-notes p{margin:0 0 4px}
 input[type=text],input[type=date],input[type=number],textarea,select{
   width:100%;border:1px solid var(--border);border-radius:8px;padding:9px 12px;
   font-size:15px;font-family:inherit;background:#fff;color:var(--text);
@@ -258,7 +262,7 @@ table.p-detail tr.p-total td{font-weight:800;font-size:12px}
           <option>普通職員</option>
         </select>
       </div>
-      <div id="commonVisit"><label class="f">拜訪對象</label><input type="text" id="visitTarget" placeholder="例：○○公司 王經理"></div>
+      <div id="commonVisit"><label class="f">拜訪對象 <span class="req" aria-hidden="true">*</span></label><input type="text" id="visitTarget" placeholder="例：○○公司 王經理" aria-required="true"><p class="req-hint"><span class="req">*</span> 表示必填</p></div>
       <div id="intlExtraRow" class="full" style="display:none">
         <div id="intlRateGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px">
           <div><label class="f">匯率</label><input type="number" id="exRate" step="0.0001" min="0" placeholder="例：32.5" oninput="recalc()"></div>
@@ -368,9 +372,13 @@ table.p-detail tr.p-total td{font-weight:800;font-size:12px}
   <!-- 印鑑上傳 -->
   <div class="card">
     <h2>印鑑／簽名上傳</h2>
-    <p style="font-size:13px;color:var(--text-sub);margin-bottom:12px">
+    <p style="font-size:13px;color:var(--text-sub);margin-bottom:8px">
       上傳後不需列印紙本送件，事務所直接於系統查看。支援 JPG / PNG。
     </p>
+    <div class="stamp-notes">
+      <p><span class="req">*</span> 表示必填。部門主管章與出差人章都要上傳。</p>
+      <p><span class="req">*</span> 一人公司的部門主管欄蓋公司章和負責人小章，出差人欄蓋負責人章。</p>
+    </div>
     <div class="stamp-grid" id="stampGrid"></div>
   </div>
 </div>
@@ -782,7 +790,7 @@ function renderStamps(){
   STAMP_DEFS[currentType].forEach(def=>{
     const box = document.createElement('label');
     box.className = 'stamp-box' + (stamps[def.key] ? ' filled':'');
-    box.innerHTML = '<div class="t">'+def.label+'</div>'+
+    box.innerHTML = '<div class="t">'+def.label+' <span class="req" aria-hidden="true">*</span></div>'+
       (stamps[def.key]
         ? '<img src="'+stamps[def.key].dataUrl+'">'
         : '<div class="hint">點擊上傳印章／簽名圖片</div>')+
