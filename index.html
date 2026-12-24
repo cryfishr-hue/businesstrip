@@ -233,6 +233,30 @@ table.p-detail tr.p-total td{font-weight:800;font-size:12px}
 .p-receipts .rt{font-size:13px;font-weight:700;margin-bottom:6px}
 .p-receipts .rb{font-size:11px}
 .p-receipts .rw{font-size:11px;font-weight:700;color:#C00}
+
+/* 油資支出證明單（一頁） */
+#printArea .fv{font-size:12pt;color:#000}
+.fv h3{text-align:center;font-size:24pt;font-weight:500;margin:0 0 12pt}
+.fv h3 span{letter-spacing:.5em;padding-left:.5em;border-bottom:1.5pt solid #000}
+.fv table{width:100%;border-collapse:collapse;margin-bottom:14pt}
+.fv td,.fv th{border:.8pt solid #000;padding:4pt 6pt;text-align:left}
+.fv th{white-space:nowrap}
+.fv .c,.fv .h th{text-align:center}.fv .n{text-align:right;white-space:nowrap}
+.fv .red{color:#C00}
+.fv .t td{background:#FFE699;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.fv .sign{display:flex;justify-content:flex-end;align-items:flex-start;gap:14pt;min-height:23mm;margin-bottom:8pt;font-weight:700}
+.fv .sign .box{width:36mm}
+.fv .sign img{max-width:32mm;max-height:21mm}
+.fv .att{font-size:11pt;margin-bottom:0}.fv .att td,.fv .att th{padding:3pt 6pt}
+#printArea .fv.tight{font-size:10.5pt;line-height:1.3}.fv.tight .att{font-size:9.5pt}
+.fv.tight td,.fv.tight th,.fv.tight .att td,.fv.tight .att th{padding:1.5pt 5pt}
+.type-toggle{max-width:500px!important}
+#cardFuel{display:none}
+.wrap.fuel-view>.card{display:none!important}
+.wrap.fuel-view>#cardFuel{display:block!important}
+#fuelSheet{overflow-x:auto}
+#fuelSheet .fv{min-width:640px;max-width:186mm;margin:0 auto;font-size:12pt;color:#000}
+#fuelNote{padding:10px 14px;border-radius:10px;background:#FFF1D6;font-size:14px;line-height:1.75;margin-bottom:18px}
 </style>
 </head>
 <body>
@@ -246,6 +270,7 @@ table.p-detail tr.p-total td{font-weight:800;font-size:12px}
 
   <div class="type-toggle">
     <button id="btnDomestic" class="active" onclick="switchType('domestic')">國內出差</button>
+    <button id="btnFuelTab" onclick="switchType('fuel')">支出證明單</button>
     <button id="btnIntl" onclick="switchType('intl')">國外出差</button>
   </div>
 
@@ -313,6 +338,13 @@ table.p-detail tr.p-total td{font-weight:800;font-size:12px}
     <div class="total-bar"><span class="lbl">合計金額</span><span class="amt" id="totalDomestic">0</span></div>
   </div>
 
+  <!-- 油資支出證明單（內容由國內出差的自行開車里程自動帶入） -->
+  <div class="card" id="cardFuel">
+    <h2>支出證明單（油資）</h2>
+    <p id="fuelNote"></p>
+    <div id="fuelSheet"></div>
+  </div>
+
   <!-- 國外明細 -->
   <div class="card" id="cardIntl" style="display:none">
     <h2>出差費用明細（膳什費依到達地自動帶入日支標準）</h2>
@@ -373,7 +405,7 @@ table.p-detail tr.p-total td{font-weight:800;font-size:12px}
   <div class="card">
     <h2>印鑑／簽名上傳</h2>
     <p style="font-size:13px;color:var(--text-sub);margin-bottom:8px">
-      上傳後不需列印紙本送件，事務所直接於系統查看。支援 JPG / PNG。
+      上傳後會直接印在單據上。支援 JPG / PNG。
     </p>
     <div class="stamp-notes">
       <p><span class="req">*</span> 表示必填。部門主管章與出差人章都要上傳。</p>
@@ -385,8 +417,8 @@ table.p-detail tr.p-total td{font-weight:800;font-size:12px}
 
 <!-- 動作列 -->
 <div class="action-bar"><div class="inner">
-  <button class="btn btn-print" onclick="doPrint()">列印自己留存</button>
-  <button class="btn btn-submit" id="btnSubmit" onclick="submitForm()">傳送給事務所</button>
+  <button class="btn btn-submit" id="btnFuel" onclick="doPrintFuel()" hidden>列印支出證明單</button>
+  <button class="btn btn-print" id="btnPrint" onclick="doPrint()">列印自己留存</button>
 </div></div>
 
 <div id="toast"></div>
@@ -396,7 +428,6 @@ table.p-detail tr.p-total td{font-weight:800;font-size:12px}
 
 <script>
 // Cloudflare Worker 接收網址。金鑰只放在 Worker Secret RAGIC_API_KEY。
-const SUBMIT_URL = 'https://businesstrip-submit.yongjenoffice.workers.dev/';
 
 /* 出差地點：20 選項（新竹、嘉義市縣合併） */
 const CITIES = ['台北','新北','桃園','台中','台南','高雄','基隆','新竹','苗栗','彰化',
@@ -451,8 +482,14 @@ const stamps = {}; // key -> {base64, mimeType, dataUrl}
 
 /* ===== 切換 ===== */
 function switchType(t){
+  const fuel = t==='fuel';
+  if(fuel) t = 'domestic'; // 支出證明單的資料來自國內出差
   currentType = t;
-  document.getElementById('btnDomestic').classList.toggle('active', t==='domestic');
+  document.querySelector('.wrap').classList.toggle('fuel-view', fuel);
+  document.getElementById('btnFuelTab').classList.toggle('active', fuel);
+  document.getElementById('btnFuel').hidden = !fuel;
+  document.getElementById('btnPrint').hidden = fuel;
+  document.getElementById('btnDomestic').classList.toggle('active', t==='domestic' && !fuel);
   document.getElementById('btnIntl').classList.toggle('active', t==='intl');
   document.getElementById('cardDomestic').style.display = t==='domestic' ? '' : 'none';
   document.getElementById('cardIntl').style.display = t==='intl' ? '' : 'none';
@@ -463,6 +500,7 @@ function switchType(t){
   document.getElementById('uiTitle').textContent = t==='domestic' ? '出差旅費報告表' : '國外出差費用報支表';
   if(t==='intl') applyIntlCurrencyLocks();
   renderStamps();
+  if(fuel){ document.getElementById('uiTitle').textContent = '支出證明單'; renderFuel(); }
 }
 
 /* ===== 明細列 ===== */
@@ -543,12 +581,14 @@ function addSeg(btn){
 }
 function delSeg(btn){ btn.closest('.seg').remove(); recalc(); }
 function segIsDrive(seg){ return seg.querySelector('.s-mode').value === '自己開車'; }
+/* 里程金額：每段四捨五入到元，出差報告表和支出證明單共用 */
+function mileAmt(km){ return Math.round(km*MILE_RATE); }
 function segAmount(seg){
-  if(!segIsDrive(seg)) return v(seg.querySelector('.s-fare-amt'));
+  if(!segIsDrive(seg)) return Math.round(v(seg.querySelector('.s-fare-amt')));
   const base = seg.querySelector('.s-how').value === 'A'
-    ? v(seg.querySelector('.s-km')) * MILE_RATE
+    ? mileAmt(v(seg.querySelector('.s-km')))
     : v(seg.querySelector('.s-fuel'));
-  return base + v(seg.querySelector('.s-etc'));
+  return Math.round(base + v(seg.querySelector('.s-etc')));
 }
 function segChange(el){
   const seg = el.closest('.seg');
@@ -745,11 +785,11 @@ function intlSubmitError(){
     if(item.cur === 'USD' && needsUsdRate()) missingUsdRate = true;
     else missingHeaderRate = true;
   });
-  if(missingCur) return missingCur+'有填金額，請先選擇幣別再送出';
-  if(missingHeaderRate) return '有外幣金額，請填寫匯率後再送出';
-  if(missingUsdRate) return '有美金金額，請填寫 USD 匯率後再送出';
+  if(missingCur) return missingCur+'有填金額，請先選擇幣別再列印';
+  if(missingHeaderRate) return '有外幣金額，請填寫匯率後再列印';
+  if(missingUsdRate) return '有美金金額，請填寫 USD 匯率後再列印';
   const totals = computeIntlTotals();
-  if(!totals.ntdReady) return '新台幣合計尚未算出，請確認幣別與匯率後再送出';
+  if(!totals.ntdReady) return '新台幣合計尚未算出，請確認幣別與匯率後再列印';
   return '';
 }
 
@@ -900,45 +940,29 @@ function collect(){
   return { type: currentType, common, rows, stamps: stampPayload, extra };
 }
 
-/* ===== 送出 ===== */
-async function submitForm(){
-  const p = collect();
-  if(!p.common.companyName){ toast('請填寫公司名稱','err'); return; }
-  if(!/^\d{8}$/.test(p.common.taxId)){ toast('統一編號須為8碼數字','err'); return; }
-  if(!p.common.filler){ toast('請填寫出差人','err'); return; }
-  if(p.rows.length===0){ toast('請至少新增一筆明細','err'); return; }
-  if(p.type==='domestic' && !p.common.visitTarget){ toast('請填寫拜訪對象','err'); return; }
+/* ===== 列印前檢查（必填、印章、國外幣別匯率） ===== */
+function formError(p){
+  if(!p.common.companyName) return '請填寫公司名稱';
+  if(!/^\d{8}$/.test(p.common.taxId)) return '統一編號須為8碼數字';
+  if(!p.common.filler) return '請填寫出差人';
+  if(p.rows.length===0) return '請至少新增一筆明細';
+  if(p.type==='domestic'){
+    if(!p.common.visitTarget) return '請填寫拜訪對象';
+    if(!p.common.dateStart || !p.common.dateEnd) return '請填寫出差期間';
+  }
   const missingStamps = missingRequiredStamps(p);
-  if(missingStamps){ toast(missingStamps,'err'); return; }
+  if(missingStamps) return missingStamps;
   if(p.type==='intl'){
     const intlErr = intlSubmitError();
-    if(intlErr){ toast(intlErr,'err'); return; }
-    const checked = collect();
-    if(checked.extra.ntdTotal == null){ toast('新台幣合計尚未算出，請確認幣別與匯率後再送出','err'); return; }
-    p.extra = checked.extra;
-    p.common = checked.common;
-    p.rows = checked.rows;
+    if(intlErr) return intlErr;
+    if(collect().extra.ntdTotal == null) return '新台幣合計尚未算出，請確認幣別與匯率後再列印';
   }
-  if(!SUBMIT_URL){ toast('送出通道尚未完成設定','err'); return; }
-  const btn = document.getElementById('btnSubmit');
-  btn.disabled = true; btn.textContent = '傳送中…';
-  try{
-    const res = await fetch(SUBMIT_URL, {
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body: JSON.stringify(p)
-    });
-    const data = await res.json().catch(()=>({}));
-    if(!res.ok || !data.ok){
-      toast('送出失敗：'+(data.error || res.status),'err');
-      return;
-    }
-    toast('已傳送給事務所，感謝您！','ok');
-  }catch(err){
-    toast('送出失敗：'+err,'err');
-  }finally{
-    btn.disabled = false; btn.textContent = '傳送給事務所';
-  }
+  return '';
+}
+/* 出差報告號碼：統編-出差起日(民國)-出差人，出差報告表和支出證明單共用 */
+function reportNoOf(p){
+  const c = p.common;
+  return (c.taxId && c.dateStart && c.filler) ? c.taxId+'-'+rocDate(c.dateStart).replace(/\//g,'')+'-'+c.filler : '';
 }
 
 function toast(msg, cls){
@@ -956,6 +980,8 @@ function rocDate(iso){
 
 function doPrint(){
   const p = collect();
+  const err = formError(p);
+  if(err){ toast(err,'err'); return; }
   const area = document.getElementById('printArea');
   const stampImg = k => stamps[k] ? '<img src="'+stamps[k].dataUrl+'">' : '';
 
@@ -985,7 +1011,7 @@ function doPrint(){
     area.innerHTML =
       '<div class="p-firm">'+firmName(p)+'</div>'+
       '<div class="p-title">國 內 出 差 旅 費 報 告 表</div>'+
-      '<div class="p-meta"><span></span><span class="cyr">中 華 民 國 115 年 度</span>'+
+      '<div class="p-meta"><span>報告號碼：'+esc(reportNoOf(p))+'</span><span class="cyr">中 華 民 國 115 年 度</span>'+
       '<span style="text-align:right">單位：新台幣元<br>填報日期：'+fillDate+'</span></div>'+
       '<table class="p-info">'+
       '<tr><th>出差人姓名</th><td>'+esc(p.common.filler)+'</td><th>職務</th><td>'+esc(p.common.title)+'</td></tr>'+
@@ -1101,7 +1127,7 @@ function segPrintHTML(rows){
   const hasDrive = segs.some(s=>s.mode==='自己開車'), hasFare = segs.some(s=>s.mode!=='自己開車');
   const body = segs.map(s=>{
     const drive = s.mode==='自己開車';
-    const base = drive ? (s.method==='里程計算' ? s.km*MILE_RATE : s.fuel) : s.fare;
+    const base = drive ? (s.method==='里程計算' ? mileAmt(s.km) : s.fuel) : s.fare;
     return '<tr><td class="c">'+md(s.date)+'</td><td class="c">'+esc(s.mode)+'</td>'+
       '<td>'+esc(s.from)+' → '+esc(s.to)+'</td>'+
       '<td class="c">'+(drive ? s.method : '—')+'</td>'+
@@ -1122,6 +1148,78 @@ function segPrintHTML(rows){
     '<th style="width:60px">算法</th><th style="width:58px">公里數</th><th style="width:74px">里程／加油<br>／車資</th>'+
     '<th style="width:52px">ETC</th><th style="width:62px">金額</th></tr></thead><tbody>'+body+'</tbody></table>'+
     '<div class="p-note" style="margin-bottom:6px">'+lines.join('<br>')+'</div>';
+}
+
+/* ===== 油資支出證明單：只收「自己開車＋里程計算」，資料由國內出差帶入 ===== */
+function fuelSegs(p){
+  if(p.type !== 'domestic') return [];
+  const out = [];
+  p.rows.forEach(r=>(r.segments||[]).forEach(s=>{
+    if(s.mode==='自己開車' && s.method==='里程計算' && s.km>0)
+      out.push({date:r.date, from:s.from, to:s.to, km:s.km, amt:mileAmt(s.km)});
+  }));
+  return out;
+}
+function cnAmount(n){
+  const D='零壹貳參肆伍陸柒捌玖', U=['','拾','佰','仟'];
+  const four=x=>{ let o='',z=false; const s=String(x);
+    for(let i=0;i<s.length;i++){ const d=+s[i], p=s.length-1-i;
+      if(!d){ z=true; continue; } if(z&&o) o+='零'; z=false; o+=D[d]+U[p]; } return o; };
+  if(!n) return '零元整';
+  const hi=Math.floor(n/10000), lo=n%10000;
+  return (hi?four(hi)+'萬':'')+(hi&&lo&&lo<1000?'零':'')+(lo?four(lo):'')+'元整';
+}
+function fuelVoucherHTML(sent){
+  const c = sent.p.common, segs = fuelSegs(sent.p), days = {};
+  segs.forEach(s=>{ days[s.date]=(days[s.date]||0)+s.amt; });
+  const total = Math.round(segs.reduce((a,s)=>a+s.amt,0));
+  const km = Math.round(segs.reduce((a,s)=>a+s.km,0)*10)/10;
+  return '<div class="fv"><h3><span>支出證明單</span></h3>'+
+    '<table><tr><th>科目</th><td>油資</td><th>公司統編</th><td style="width:26%">'+esc(c.taxId)+'</td></tr>'+
+    '<tr><th>事由</th><td>出差拜訪'+esc(c.visitTarget)+'（依里程計算之油資補貼）</td><th>公司名稱</th><td>'+esc(c.companyName)+'</td></tr>'+
+    '<tr><th>不能取得單據原因</th><td>私車公用</td><th>出差人</th><td>'+esc(c.filler)+'</td></tr></table>'+
+    '<table><tr><td colspan="3">請詳填下列資料：<span class="red">（附件為每筆 Google Map 里程數）</span></td></tr>'+
+    '<tr class="h"><th style="width:24%">日期</th><th>金額</th><th style="width:34%">出差報告號碼</th></tr>'+
+    Object.keys(days).map(d=>'<tr><td class="c">'+rocDate(d)+'</td><td class="n">$'+fmt(days[d])+'</td><td class="c">'+(sent.reportNo?esc(sent.reportNo):'<span style="color:#888">填完自動帶入</span>')+'</td></tr>').join('')+
+    '<tr class="t"><td class="n">合計</td><td class="n">'+cnAmount(total)+'（$'+fmt(total)+'）</td><td class="c">共 '+Object.keys(days).length+' 筆</td></tr></table>'+
+    '<div class="sign"><span>經手人簽章</span><div class="box">'+(sent.stamp?'<img src="'+sent.stamp+'">':'')+'</div></div>'+
+    '<table class="att"><tr><td colspan="5"><b>附件：Google Map 里程數</b>（每公里 '+MILE_RATE+' 元）</td></tr>'+
+    '<tr class="h"><th>序</th><th>日期</th><th>起點 → 訖點</th><th>里程數</th><th>金額</th></tr>'+
+    segs.map((s,i)=>'<tr><td class="c">'+(i+1)+'</td><td class="c">'+rocDate(s.date)+'</td><td>'+esc(s.from)+' → '+esc(s.to)+'</td><td class="n">'+fmt(s.km)+' km</td><td class="n">$'+fmt(s.amt)+'</td></tr>').join('')+
+    '<tr class="t"><td colspan="3" class="n">合計</td><td class="n">'+fmt(km)+' km</td><td class="n">$'+fmt(total)+'</td></tr></table></div>';
+}
+/* 量高度：A4 扣上下邊界剩 269mm，放不下先縮小，再放不下就不印 */
+function fitOnePage(area){
+  const old = area.getAttribute('style') || '';
+  area.setAttribute('style','display:block!important;position:absolute;left:-9999px;top:0;width:186mm;padding:0;margin:0');
+  const fv = area.querySelector('.fv'), max = 265*96/25.4;
+  let ok = fv.offsetHeight <= max;
+  if(!ok){ fv.classList.add('tight'); ok = fv.offsetHeight <= max; }
+  area.setAttribute('style', old);
+  return ok;
+}
+function currentFuel(){
+  const p = collect();
+  return { p, reportNo: reportNoOf(p), stamp: stamps.applicant ? stamps.applicant.dataUrl : '' };
+}
+function fuelError(p){
+  if(!fuelSegs(p).length) return '目前沒有資料。請先到「國內出差」新增一段交通，選「自己開車」和「里程計算」，並填公里數';
+  if(fuelSegs(p).some(s=>!s.date)) return '請填寫費用明細的日期';
+  return formError(p);
+}
+function renderFuel(){
+  const f = currentFuel(), err = fuelError(f.p);
+  document.getElementById('fuelNote').textContent = err ? err+'。' : '內容已從「國內出差」帶入，可以列印。';
+  document.getElementById('fuelSheet').innerHTML = fuelSegs(f.p).length ? fuelVoucherHTML(f) : '';
+  document.getElementById('btnFuel').disabled = !!err;
+}
+function doPrintFuel(){
+  const f = currentFuel(), err = fuelError(f.p);
+  if(err){ toast(err,'err'); return; }
+  const area = document.getElementById('printArea');
+  area.innerHTML = fuelVoucherHTML(f);
+  if(!fitOnePage(area)){ area.innerHTML=''; toast('開車段數太多，超過一頁，請分成兩張出差報告填寫','err'); return; }
+  window.print();
 }
 
 function firmName(p){
