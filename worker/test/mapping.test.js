@@ -111,6 +111,8 @@ test('maps international four currency pairs in form order', () => {
   });
   const entries = Object.fromEntries(formEntries(fd));
   assert.equal(entries[String(F.type)], '國外出差');
+  assert.equal(entries[String(F.ntdTotal)], '100');
+  assert.equal(entries[String(F.fxTotal)], '13000');
   assert.equal(entries[`${I.transportCur}_-1`], 'JPY');
   assert.equal(entries[`${I.transportAmt}_-1`], '3000');
   assert.equal(entries[`${I.lodgingCur}_-1`], 'JPY');
