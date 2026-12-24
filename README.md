@@ -21,9 +21,9 @@ npx wrangler deploy
 
 `RAGIC_API_KEY` 只放在 Worker Secret，不要寫進前端或儲存庫。Ragic 官方寫入方式是 `Authorization: Basic <API金鑰>`。
 
-部署後把 `index.html` 的 `SUBMIT_URL` 改成 Worker 網址，例如：
+`index.html` 的 `SUBMIT_URL` 目前是：
 
-`https://businesstrip-submit.<帳號子網域>.workers.dev`
+`https://businesstrip-submit.yongjenoffice.workers.dev/`
 
 報告編號、國內／國外明細編號、交通明細編號、報帳憑證序號交給 Ragic 自動產生。收件狀態寫入「待處理」。
 
