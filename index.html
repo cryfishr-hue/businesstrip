@@ -83,6 +83,9 @@ input:focus,textarea:focus,select:focus{
   outline:none;border-color:var(--primary);box-shadow:0 0 0 3px rgba(0,181,184,.15);
 }
 input[type=number]{text-align:right}
+select:disabled,input:disabled{
+  background:#EFF3F6;color:var(--text-sub);cursor:not-allowed;
+}
 
 /* 明細表 */
 .detail-scroll{overflow-x:auto;margin:0 -20px;padding:0 20px}
@@ -257,11 +260,12 @@ table.p-detail tr.p-total td{font-weight:800;font-size:12px}
       </div>
       <div id="commonVisit"><label class="f">拜訪對象</label><input type="text" id="visitTarget" placeholder="例：○○公司 王經理"></div>
       <div id="intlExtraRow" class="full" style="display:none">
-        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
-          <div><label class="f">匯率</label><input type="number" id="exRate" step="0.0001" min="0" placeholder="例：32.5"></div>
+        <div id="intlRateGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px">
+          <div><label class="f">匯率</label><input type="number" id="exRate" step="0.0001" min="0" placeholder="例：32.5" oninput="recalc()"></div>
           <div><label class="f">幣別</label>
-            <select id="exCur"><option>USD</option><option>JPY</option><option>CNY</option></select>
+            <select id="exCur" onchange="applyIntlCurrencyLocks()"><option>USD</option><option>JPY</option><option>CNY</option></select>
           </div>
+          <div id="usdRateWrap" style="display:none"><label class="f">USD 匯率</label><input type="number" id="usdRate" step="0.0001" min="0" placeholder="例：32.5" oninput="recalc()"></div>
           <div><label class="f">擬辦事項</label><input type="text" id="planItem" list="summaryOptions" placeholder="可下拉或自填"></div>
         </div>
       </div>
@@ -449,6 +453,7 @@ function switchType(t){
   document.getElementById('companyRow').classList.toggle('full', t==='domestic');
   document.getElementById('companyRow').classList.toggle('full', t==='domestic');
   document.getElementById('uiTitle').textContent = t==='domestic' ? '出差旅費報告表' : '國外出差費用報支表';
+  if(t==='intl') applyIntlCurrencyLocks();
   renderStamps();
 }
 
@@ -479,12 +484,12 @@ function addRow(type){
       '<td><input type="text" class="i-from" placeholder="例：台灣"></td>'+
       '<td><select class="i-dest" onchange="applyPerDiem(this.closest(\'tr\'))">'+DEST_OPTIONS+'</select></td>'+
       ['transport','lodging'].map(c=>
-        '<td><select class="i-'+c+'-cur">'+CUR_OPTIONS+'</select></td>'+
+        '<td><select class="i-'+c+'-cur" onchange="recalc()">'+CUR_OPTIONS+'</select></td>'+
         '<td><input type="number" min="0" class="i-'+c+'-amt" oninput="recalc()"></td>').join('')+
-      '<td><select class="i-meals-cur">'+CUR_OPTIONS+'</select></td>'+
+      '<td><select class="i-meals-cur" onchange="recalc()">'+CUR_OPTIONS+'</select></td>'+
       '<td><input type="number" min="0" class="i-meals-amt" oninput="recalc()"></td>'+
       ['office'].map(c=>
-        '<td><select class="i-'+c+'-cur">'+CUR_OPTIONS+'</select></td>'+
+        '<td><select class="i-'+c+'-cur" onchange="recalc()">'+CUR_OPTIONS+'</select></td>'+
         '<td><input type="number" min="0" class="i-'+c+'-amt" oninput="recalc()"></td>').join('')+
       '<td class="del"><button class="btn-del" onclick="delRow(this)">✕</button></td>';
   }
@@ -495,6 +500,8 @@ function addRow(type){
     sw.innerHTML = '<td colspan="10"><div class="seg-head">↳ 交通明細（一段交通填一行，上面的交通費會自動加總）</div>'+
       '<div class="segs"></div><button class="btn-seg" onclick="addSeg(this)">＋ 新增一段交通</button></td>';
     tb.appendChild(sw);
+  }else{
+    applyIntlCurrencyLocks();
   }
   return tr;
 }
@@ -576,10 +583,11 @@ function addAcctRow(){
     '<td><input type="number" min="0" class="a-count"></td>'+
     '<td><input type="text" class="a-note"></td>'+
     ['ticket','advance','card'].map(c=>
-      '<td><select class="a-'+c+'-cur">'+CUR_OPTIONS+'</select></td>'+
-      '<td><input type="number" min="0" class="a-'+c+'-amt"></td>').join('')+
+      '<td><select class="a-'+c+'-cur" onchange="recalc()">'+CUR_OPTIONS+'</select></td>'+
+      '<td><input type="number" min="0" class="a-'+c+'-amt" oninput="recalc()"></td>').join('')+
     '<td class="del"><button class="btn-del" onclick="delRow(this)">✕</button></td>';
   tb.appendChild(tr);
+  applyIntlCurrencyLocks();
   renumberAcct();
 }
 function renumberAcct(){
@@ -594,15 +602,16 @@ function applyPerDiem(tr){
   const amt = tr.querySelector('.i-meals-amt');
   const cur = tr.querySelector('.i-meals-cur');
   const rate = perDiemOf(dest, tr.querySelector('.i-date').value);
+  cur.value = 'USD';
+  cur.disabled = true;
   if(dest === '其他' || dest === ''){
-    amt.readOnly = false; cur.disabled = false;
+    amt.readOnly = false;
     amt.style.background = '#fff'; amt.style.color = 'var(--text)';
-    amt.title = dest==='其他' ? '未列地區，請自填數額表「其他」數額' : '';
+    amt.title = dest==='其他' ? '未列地區，請自填數額表「其他」數額（USD）' : '';
   }else{
-    amt.readOnly = true; cur.disabled = true;
+    amt.readOnly = true;
     amt.style.background = '#EFF3F6'; amt.style.color = 'var(--text-sub)';
     amt.value = rate === null ? '' : rate;
-    cur.value = 'USD';
     amt.title = '依到達地自動帶入日支標準（USD），不可修改';
   }
   recalc();
@@ -624,6 +633,117 @@ function applyMealRate(){
   recalc();
 }
 function fmt(n){ return n.toLocaleString('zh-TW'); }
+function roundMoney(n){ return Math.round((Number(n) + Number.EPSILON) * 100) / 100; }
+
+function headerCurrency(){
+  return document.getElementById('exCur').value || 'USD';
+}
+function needsUsdRate(){
+  const cur = headerCurrency();
+  return cur === 'JPY' || cur === 'CNY';
+}
+function readPositiveRate(id){
+  const el = document.getElementById(id);
+  if(!el) return null;
+  const raw = String(el.value || '').trim();
+  if(raw === '') return null;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+function conversionRate(cur){
+  if(!cur) return null;
+  if(cur === 'TWD') return 1;
+  if(cur === 'USD') return needsUsdRate() ? readPositiveRate('usdRate') : readPositiveRate('exRate');
+  if(cur === headerCurrency()) return readPositiveRate('exRate');
+  return null;
+}
+function lockCurrency(sel, cur){
+  if(!sel) return;
+  sel.value = cur;
+  sel.disabled = true;
+}
+function applyIntlCurrencyLocks(){
+  const fx = headerCurrency();
+  const usdWrap = document.getElementById('usdRateWrap');
+  if(usdWrap) usdWrap.style.display = needsUsdRate() ? '' : 'none';
+  document.querySelectorAll('#tblIntl tbody tr').forEach(tr=>{
+    ['transport','lodging','office'].forEach(k=>lockCurrency(tr.querySelector('.i-'+k+'-cur'), fx));
+    lockCurrency(tr.querySelector('.i-meals-cur'), 'USD');
+  });
+  document.querySelectorAll('#tblAcct tbody tr').forEach(tr=>{
+    ['advance','card'].forEach(k=>lockCurrency(tr.querySelector('.a-'+k+'-cur'), fx));
+  });
+  recalc();
+}
+function eachIntlMoneyField(cb){
+  document.querySelectorAll('#tblIntl tbody tr').forEach((tr, idx)=>{
+    [['transport','交通費'],['lodging','住宿費'],['meals','膳什費'],['office','辦公費']].forEach(([k, label])=>{
+      cb({
+        amt: v(tr.querySelector('.i-'+k+'-amt')),
+        cur: tr.querySelector('.i-'+k+'-cur').value,
+        inTotal: true,
+        label: '第'+(idx+1)+'筆'+label
+      });
+    });
+  });
+  document.querySelectorAll('#tblAcct tbody tr').forEach((tr, idx)=>{
+    [['ticket','機票'],['advance','預支金額'],['card','公司卡支付']].forEach(([k, label])=>{
+      cb({
+        amt: v(tr.querySelector('.a-'+k+'-amt')),
+        cur: tr.querySelector('.a-'+k+'-cur').value,
+        inTotal: false,
+        label: '憑證第'+(idx+1)+'筆'+label
+      });
+    });
+  });
+}
+function computeIntlTotals(){
+  let ntdTotal = 0, fxTotal = 0, ntdReady = true;
+  eachIntlMoneyField(item=>{
+    if(item.amt === 0) return;
+    if(!item.cur){
+      if(item.inTotal) ntdReady = false;
+      return;
+    }
+    if(item.inTotal){
+      if(item.cur === 'TWD') ntdTotal += item.amt;
+      else{
+        fxTotal += item.amt;
+        const rate = conversionRate(item.cur);
+        if(rate == null) ntdReady = false;
+        else ntdTotal += item.amt * rate;
+      }
+    }
+  });
+  return {
+    ntdTotal: ntdReady ? roundMoney(ntdTotal) : null,
+    fxTotal: roundMoney(fxTotal),
+    ntdReady
+  };
+}
+function intlSubmitError(){
+  applyIntlCurrencyLocks();
+  let missingCur = '';
+  let missingHeaderRate = false;
+  let missingUsdRate = false;
+  eachIntlMoneyField(item=>{
+    if(item.amt === 0) return;
+    if(!item.cur){
+      if(!missingCur) missingCur = item.label;
+      return;
+    }
+    if(item.cur === 'TWD') return;
+    if(conversionRate(item.cur) != null) return;
+    if(item.cur === 'USD' && needsUsdRate()) missingUsdRate = true;
+    else missingHeaderRate = true;
+  });
+  if(missingCur) return missingCur+'有填金額，請先選擇幣別再送出';
+  if(missingHeaderRate) return '有外幣金額，請填寫匯率後再送出';
+  if(missingUsdRate) return '有美金金額，請填寫 USD 匯率後再送出';
+  const totals = computeIntlTotals();
+  if(!totals.ntdReady) return '新台幣合計尚未算出，請確認幣別與匯率後再送出';
+  return '';
+}
 
 function recalc(){
   // 國內：每列小計＋合計
@@ -646,20 +766,13 @@ function recalc(){
   });
   document.getElementById('totalDomestic').textContent = fmt(domesticTotal);
 
-  // 國外：明細四費用依幣別分流合計（TWD直加、外幣以原幣加總）
-  let ntdTotal = 0, fxTotal = 0;
-  document.querySelectorAll('#tblIntl tbody tr').forEach(tr=>{
-    ['transport','lodging','meals','office'].forEach(k=>{
-      const amt = v(tr.querySelector('.i-'+k+'-amt'));
-      if(amt === 0) return;
-      if(tr.querySelector('.i-'+k+'-cur').value === 'TWD') ntdTotal += amt;
-      else fxTotal += amt;
-    });
-  });
-  document.getElementById('totalIntl').textContent = fmt(ntdTotal);
-  document.getElementById('totalIntlFX').textContent = fmt(fxTotal);
+  // 國外：新台幣合計把外幣依匯率換算；外幣合計以原幣加總。缺幣別或匯率時不假裝已算出新台幣合計。
+  const intlTotals = computeIntlTotals();
+  window._intlTotals = intlTotals;
+  document.getElementById('totalIntl').textContent = intlTotals.ntdReady ? fmt(intlTotals.ntdTotal) : '—';
+  document.getElementById('totalIntlFX').textContent = fmt(intlTotals.fxTotal);
 
-  return currentType==='domestic' ? domesticTotal : ntdTotal;
+  return currentType==='domestic' ? domesticTotal : (intlTotals.ntdReady ? intlTotals.ntdTotal : '');
 }
 
 /* ===== 印鑑 ===== */
@@ -702,6 +815,7 @@ function collect(){
     taxId: document.getElementById('taxId').value.trim(),
     visitTarget: document.getElementById('visitTarget').value.trim(),
     exRate: document.getElementById('exRate').value,
+    usdRate: document.getElementById('usdRate').value,
     exCur: document.getElementById('exCur').value,
     planItem: document.getElementById('planItem').value.trim(),
     filler: document.getElementById('filler').value.trim(),
@@ -745,8 +859,8 @@ function collect(){
     });
   }
   const extra = currentType==='intl' ? {
-    ntdTotal: Number(document.getElementById('totalIntl').textContent.replace(/,/g,''))||0,
-    fxTotal: Number(document.getElementById('totalIntlFX').textContent.replace(/,/g,''))||0,
+    ntdTotal: window._intlTotals && window._intlTotals.ntdReady ? window._intlTotals.ntdTotal : null,
+    fxTotal: window._intlTotals ? window._intlTotals.fxTotal : 0,
     vouchers: [...document.querySelectorAll('#tblAcct tbody tr')].map(tr=>({
       serial: tr.querySelector('.a-serial') ? tr.querySelector('.a-serial').textContent : tr.cells[0].textContent,
       kind: tr.querySelector('.a-voucher').value,
@@ -777,6 +891,15 @@ async function submitForm(){
   if(!/^\d{8}$/.test(p.common.taxId)){ toast('統一編號須為8碼數字','err'); return; }
   if(!p.common.filler){ toast('請填寫出差人','err'); return; }
   if(p.rows.length===0){ toast('請至少新增一筆明細','err'); return; }
+  if(p.type==='intl'){
+    const intlErr = intlSubmitError();
+    if(intlErr){ toast(intlErr,'err'); return; }
+    const checked = collect();
+    if(checked.extra.ntdTotal == null){ toast('新台幣合計尚未算出，請確認幣別與匯率後再送出','err'); return; }
+    p.extra = checked.extra;
+    p.common = checked.common;
+    p.rows = checked.rows;
+  }
   if(!SUBMIT_URL){ toast('送出通道尚未完成設定','err'); return; }
   const btn = document.getElementById('btnSubmit');
   btn.disabled = true; btn.textContent = '傳送中…';
@@ -909,7 +1032,9 @@ function doPrint(){
         rocDate(p.common.dateStart)+' 至 '+rocDate(p.common.dateEnd)+
         (p.common.days?'（共 '+p.common.days+' 天）':'')+'</td></tr>'+
       '<tr><th>匯率</th><td>'+esc(p.common.exRate)+'</td><th>幣別</th><td>'+esc(p.common.exCur)+'</td></tr>'+
-      '<tr><th>擬辦事項</th><td colspan="3">'+esc(p.common.planItem)+'</td></tr>'+
+      ((p.common.exCur==='JPY'||p.common.exCur==='CNY')
+        ? '<tr><th>USD 匯率</th><td>'+esc(p.common.usdRate)+'</td><th>擬辦事項</th><td>'+esc(p.common.planItem)+'</td></tr>'
+        : '<tr><th>擬辦事項</th><td colspan="3">'+esc(p.common.planItem)+'</td></tr>')+
       '</table>'+
       '<div style="font-weight:800;font-size:13px;margin:6px 0 3px;text-align:center">出差費用明細</div>'+
       '<table class="p-detail"><thead>'+
@@ -921,7 +1046,7 @@ function doPrint(){
       '<th style="width:44px">幣別</th><th style="width:58px">金額</th></tr>'+
       '</thead><tbody>'+detailRows+
       '<tr class="p-total"><td colspan="3" style="text-align:right">合　計</td>'+
-      '<td colspan="4" style="text-align:right">新台幣合計：'+fmt(x.ntdTotal||0)+'</td>'+
+      '<td colspan="4" style="text-align:right">新台幣合計：'+(x.ntdTotal==null?'—':fmt(x.ntdTotal))+'</td>'+
       '<td colspan="4" style="text-align:right">外幣合計（原幣）：'+fmt(x.fxTotal||0)+'</td></tr>'+
       '</tbody></table>'+
       '<div style="font-weight:800;font-size:13px;margin:8px 0 3px;text-align:center">出差報支核算</div>'+
@@ -998,6 +1123,7 @@ function esc(s){
 addRow('domestic');
 addRow('intl');
 addAcctRow();
+applyIntlCurrencyLocks();
 renderStamps();
 </script>
 </body>
