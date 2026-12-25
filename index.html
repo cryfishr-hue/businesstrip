@@ -342,6 +342,7 @@ table.p-detail tr.p-total td{font-weight:800;font-size:12px}
   <div class="card" id="cardFuel">
     <h2>支出證明單（油資）</h2>
     <p id="fuelNote"></p>
+    <div class="stamp-notes" id="fuelStampNote"><p><span class="req">*</span> 請印出之後加蓋經手人章</p></div>
     <div id="fuelSheet"></div>
   </div>
 
@@ -1237,6 +1238,7 @@ function fuelError(p){
 function renderFuel(){
   const f = currentFuel(), err = fuelError(f.p);
   document.getElementById('fuelNote').textContent = err ? err+'。' : '內容已從「國內出差」帶入，可以列印。';
+  document.getElementById('fuelStampNote').hidden = !!f.stamp; // 已上傳出差人章就不用提醒
   document.getElementById('fuelSheet').innerHTML = fuelSegs(f.p).length ? fuelVoucherHTML(f) : '';
   document.getElementById('btnFuel').disabled = !!err;
 }
