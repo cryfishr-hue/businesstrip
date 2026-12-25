@@ -419,7 +419,6 @@ table.p-detail tr.p-total td{font-weight:800;font-size:12px}
 <div class="action-bar"><div class="inner">
   <button class="btn btn-submit" id="btnFuel" onclick="doPrintFuel()" hidden>列印支出證明單</button>
   <button class="btn btn-print" id="btnPrint" onclick="doPrint()">列印自己留存</button>
-  <button class="btn btn-submit" id="btnSubmit" onclick="submitForm()">傳送給事務所</button>
 </div></div>
 
 <div id="toast"></div>
@@ -491,7 +490,6 @@ function switchType(t){
   document.getElementById('btnFuelTab').classList.toggle('active', fuel);
   document.getElementById('btnFuel').hidden = !fuel;
   document.getElementById('btnPrint').hidden = fuel;
-  document.getElementById('btnSubmit').hidden = fuel;
   document.getElementById('btnDomestic').classList.toggle('active', t==='domestic' && !fuel);
   document.getElementById('btnIntl').classList.toggle('active', t==='intl');
   document.getElementById('cardDomestic').style.display = t==='domestic' ? '' : 'none';
